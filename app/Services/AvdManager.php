@@ -235,6 +235,31 @@ class AvdManager
         return $process->isSuccessful();
     }
 
+    public function setEmulatorLocation(string $serial, float $latitude, float $longitude): bool
+    {
+        // Official Android Emulator console command: `adb -s <serial> emu geo fix <longitude> <latitude>`
+        $process = new Process([
+            $this->adbPath,
+            '-s',
+            $serial,
+            'emu',
+            'geo',
+            'fix',
+            (string) $longitude,
+            (string) $latitude,
+        ]);
+        $process->run();
+
+        Log::info('Updated AVD mock geo location', [
+            'serial' => $serial,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'success' => $process->isSuccessful(),
+        ]);
+
+        return $process->isSuccessful();
+    }
+
     public function installAndLaunch(string $serial, string $apkPath, string $package): Process
     {
         if (!file_exists($apkPath)) {

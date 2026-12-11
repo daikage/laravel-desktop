@@ -146,7 +146,10 @@
                     </div>
                     <div class="form-group">
                         <label>APK Path</label>
-                        <input type="text" id="install-apk" placeholder="C:\path\to\app.apk">
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="install-apk" placeholder="C:\path\to\app.apk">
+                            <button type="button" class="btn-secondary electron-only" style="display:none; white-space:nowrap;" onclick="pickDesktopFile('install-apk', [{name:'Android APK', extensions:['apk']}])">Browse</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Package / Activity</label>
@@ -382,19 +385,31 @@
                     <h3>Tool Paths</h3>
                     <div class="form-group">
                         <label>adb Path</label>
-                        <input type="text" id="setting-adb" value="adb">
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="setting-adb" value="adb">
+                            <button type="button" class="btn-secondary electron-only" style="display:none; white-space:nowrap;" onclick="pickDesktopFile('setting-adb', [{name:'Executable', extensions:['exe','*']}])">Browse</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>emulator Path</label>
-                        <input type="text" id="setting-emulator" value="emulator">
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="setting-emulator" value="emulator">
+                            <button type="button" class="btn-secondary electron-only" style="display:none; white-space:nowrap;" onclick="pickDesktopFile('setting-emulator', [{name:'Executable', extensions:['exe','*']}])">Browse</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>ffmpeg Path</label>
-                        <input type="text" id="setting-ffmpeg" value="ffmpeg">
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="setting-ffmpeg" value="ffmpeg">
+                            <button type="button" class="btn-secondary electron-only" style="display:none; white-space:nowrap;" onclick="pickDesktopFile('setting-ffmpeg', [{name:'Executable', extensions:['exe','*']}])">Browse</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>ANDROID_HOME</label>
-                        <input type="text" id="setting-android-home" placeholder="e.g. C:\Users\Name\AppData\Local\Android\Sdk">
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="setting-android-home" placeholder="e.g. C:\Users\Name\AppData\Local\Android\Sdk">
+                            <button type="button" class="btn-secondary electron-only" style="display:none; white-space:nowrap;" onclick="pickDesktopFolder('setting-android-home')">Browse</button>
+                        </div>
                     </div>
                     <button class="btn mt-8" onclick="saveSettings()">Save Settings</button>
                 </div>
@@ -805,6 +820,24 @@
             dropzone.classList.remove('dragover');
             uploadVideoImages(e.dataTransfer.files);
         });
+
+        async function pickDesktopFile(inputId, filters) {
+            if (!window.qaDesktop) return;
+            const picked = await window.qaDesktop.pickFile(filters);
+            if (picked) document.getElementById(inputId).value = picked;
+        }
+
+        async function pickDesktopFolder(inputId) {
+            if (!window.qaDesktop) return;
+            const picked = await window.qaDesktop.pickDirectory();
+            if (picked) document.getElementById(inputId).value = picked;
+        }
+
+        if (window.qaDesktop && window.qaDesktop.isElectron) {
+            document.querySelectorAll('.electron-only').forEach(el => {
+                el.style.display = 'inline-block';
+            });
+        }
 
         loadDevices();
         loadAvdConfigsAndSnapshots();

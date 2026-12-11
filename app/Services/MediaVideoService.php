@@ -25,8 +25,17 @@ class MediaVideoService
         string $transition = 'fade',
         ?string $audioPath = null,
         ?callable $progressCallback = null,
-        string $mode = 'slideshow'
+        string $mode = 'slideshow',
+        array $transforms = []
     ): array {
+        extract($transforms, EXTR_OVERWRITE);
+        $transform = [
+            'zoom' => 1.0,
+            'pan_x' => 0.0,
+            'pan_y' => 0.0,
+            'rotation_deg' => 0.0,
+            'mirror_x' => false,
+        ] + $transforms;
         $this->validateImages($imagePaths);
         $this->ensureRendersDirectory();
 
@@ -58,11 +67,13 @@ class MediaVideoService
                     $outputPath,
                     $durationPerImage,
                     $transition,
-                    $audioPath
+                    $audioPath,
+                    $transform
                 );
             } else {
                 $concatFile = $this->buildConcatFile($normalizedImages, $stagingDir, $durationPerImage);
-                $command = $this->buildConcatCommand($concatFile, $outputPath, $audioPath);
+                $transformFilter = $this->buildTransformFilter($transform, $resolutionWidth ?? 1280, $resolutionHeight ?? 720, $durationPerImage);
+                $command = $this->buildConcatCommand($concatFile, $outputPath, $audioPath, $transformFilter);
             }
 
             $process = new Process($command);
@@ -186,7 +197,42 @@ class MediaVideoService
         return $concatFile;
     }
 
-    protected function buildConcatCommand(string $concatFile, string $outputPath, ?string $audioPath): array
+    protected function buildTransformFilter(string $filterMode, int $width, int $height, float $durationPerImage): string
+    {
+        $mirror = '';
+        $zoompan = '';
+        $rotate = '';
+
+        if ($filterMode === 'full' || isset($transform['mirror_x']) && $transform['mirror_x']) {
+            $mirror = 'mirror=enable=\'1\':x=1,';
+        }
+
+        if ($transform['zoom'] != 1.0 || $transform['pan_x'] != 0.0 || $transform['pan_y'] != 0.0) {
+            $zoomDuration = max(0.1, $durationPerImage);
+            $zoompan = sprintf(
+                'zoompan=z=\'min(zoom+%0.4f,1.25)\':d=%0.1f:x=%0.1f:y=%0.1f:s=%dx%d:fps=30',
+                0.002,
+                $zoomDuration,
+                $transform['pan_x'] * $width,
+                $transform['pan_y'] * $height,
+                $width,
+                $height
+            ) . ',';
+        }
+
+        if ($transform['rotation_deg'] != 0.0) {
+            $rotate = sprintf('rotate=%0.1f:', $transform['rotation_deg']);
+        }
+
+        $filters = [];
+        if (!empty($mirror)) { $filters[] = $mirror; }
+        if (!empty($zoompan)) { $filters[] = $zoompan; }
+        if (!empty($rotate)) { $filters[] = $rotate; }
+
+        return implode('', $filters);
+    }
+
+    protected function buildConcatCommand(string $concatFile, string $outputPath, ?string $audioPath, string $transformFilter = ''): array
     {
         $command = [
             $this->ffmpegPath, '-y',
@@ -200,15 +246,24 @@ class MediaVideoService
             $command = array_merge($command, ['-i', $audioPath]);
         }
 
-        $command = array_merge($command, [
+        $baseFilters = [
             '-c:v', 'libx264',
             '-pix_fmt', 'yuv420p',
             '-r', '30',
-        ]);
+        ];
+
+        $outputFilters = $baseFilters;
+        if (!empty($transformFilter)) {
+            $outputFilters[] = '-vf ' . $transformFilter;
+        }
 
         if ($hasAudio) {
-            $command = array_merge($command, ['-c:a', 'aac', '-shortest']);
+            $outputFilters = array_merge($outputFilters, ['-c:a', 'aac', '-shortest']);
+        } else {
+            $outputFilters[] = '-vn';
         }
+
+        $command = array_merge($command, $outputFilters);
 
         return array_merge($command, [
             '-progress', 'pipe:1',

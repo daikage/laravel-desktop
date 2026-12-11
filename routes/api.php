@@ -20,6 +20,7 @@ Route::post('/devices/create', [DevicesController::class, 'create']);
 Route::match(['get', 'post'], '/devices/doctor', [DevicesController::class, 'doctor']);
 Route::post('/devices/start', [DevicesController::class, 'start']);
 Route::post('/devices/stop', [DevicesController::class, 'stop']);
+Route::post('/devices/geo', [DevicesController::class, 'geo']);
 Route::post('/devices/install', [DevicesController::class, 'install']);
 Route::post('/devices/logs', [DevicesController::class, 'logs']);
 

@@ -170,4 +170,34 @@ class DevicesController extends Controller
             ], 500);
         }
     }
+
+    public function geo(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'serial' => 'required|string',
+            'latitude' => 'required|numeric|min:-90|max:90',
+            'longitude' => 'required|numeric|min:-180|max:180',
+        ]);
+
+        try {
+            $ok = $this->avd->setEmulatorLocation(
+                $validated['serial'],
+                (float) $validated['latitude'],
+                (float) $validated['longitude']
+            );
+
+            return response()->json([
+                'success' => $ok,
+                'serial' => $validated['serial'],
+                'latitude' => (float) $validated['latitude'],
+                'longitude' => (float) $validated['longitude'],
+                'message' => $ok ? 'Emulator location updated via adb emu geo fix' : 'Failed to update emulator location',
+            ], $ok ? 200 : 500);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
 }
