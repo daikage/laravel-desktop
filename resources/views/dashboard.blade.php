@@ -515,25 +515,7 @@
             });
             const data = await res.json();
             alert(JSON.stringify(data, null, 2));
-            async function pickDesktopFile(inputId, filters) {
-            if (!window.qaDesktop) return;
-            const picked = await window.qaDesktop.pickFile(filters);
-            if (picked) document.getElementById(inputId).value = picked;
-        }
-
-        async function pickDesktopFolder(inputId) {
-            if (!window.qaDesktop) return;
-            const picked = await window.qaDesktop.pickDirectory();
-            if (picked) document.getElementById(inputId).value = picked;
-        }
-
-        if (window.qaDesktop && window.qaDesktop.isElectron) {
-            document.querySelectorAll('.electron-only').forEach(el => {
-                el.style.display = 'inline-block';
-            });
-        }
-
-        loadDevices();
+            loadDevices();
         }
 
         async function loadDevices() {
@@ -574,25 +556,7 @@
             });
             const data = await res.json();
             alert(JSON.stringify(data, null, 2));
-            async function pickDesktopFile(inputId, filters) {
-            if (!window.qaDesktop) return;
-            const picked = await window.qaDesktop.pickFile(filters);
-            if (picked) document.getElementById(inputId).value = picked;
-        }
-
-        async function pickDesktopFolder(inputId) {
-            if (!window.qaDesktop) return;
-            const picked = await window.qaDesktop.pickDirectory();
-            if (picked) document.getElementById(inputId).value = picked;
-        }
-
-        if (window.qaDesktop && window.qaDesktop.isElectron) {
-            document.querySelectorAll('.electron-only').forEach(el => {
-                el.style.display = 'inline-block';
-            });
-        }
-
-        loadDevices();
+            loadDevices();
         }
 
         async function stopAvd(serial) {
@@ -603,25 +567,7 @@
             });
             const data = await res.json();
             alert(JSON.stringify(data, null, 2));
-            async function pickDesktopFile(inputId, filters) {
-            if (!window.qaDesktop) return;
-            const picked = await window.qaDesktop.pickFile(filters);
-            if (picked) document.getElementById(inputId).value = picked;
-        }
-
-        async function pickDesktopFolder(inputId) {
-            if (!window.qaDesktop) return;
-            const picked = await window.qaDesktop.pickDirectory();
-            if (picked) document.getElementById(inputId).value = picked;
-        }
-
-        if (window.qaDesktop && window.qaDesktop.isElectron) {
-            document.querySelectorAll('.electron-only').forEach(el => {
-                el.style.display = 'inline-block';
-            });
-        }
-
-        loadDevices();
+            loadDevices();
         }
 
         async function installApk() {
