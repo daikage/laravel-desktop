@@ -50,8 +50,18 @@
 <body>
     <div class="container">
         <header>
-            <h1>QA Studio — Desktop Workbench</h1>
-            <p>Legitimate Desktop QA &amp; Media-Processing Suite · NativePHP Desktop · Laravel 12 Backend</p>
+            <h1>KYC & AI Media Studio — Admin Dashboard</h1>
+            <p>Legitimate Admin Panel · Users · KYC Status · AI Video Jobs · Laravel 12 Backend</p>
+            <div style="margin-top:10px; display:flex; gap:10px; align-items:center;">
+                <span style="opacity:0.9; font-size:13px;">
+                    Signed in as <strong><?= e(Auth::user()?->name ?? 'User') ?></strong>
+                    (<?= e(Auth::user()?->role ?? 'user') ?>)
+                </span>
+                <form method="POST" action="<?php echo e(route('logout')); ?>" style="margin:0;">
+                    <?php echo csrf_field(); ?>
+                    <button type="submit" class="btn" style="padding:6px 12px; font-size:12px;">Sign out</button>
+                </form>
+            </div>
         </header>
 
         <div class="tabs">
@@ -59,6 +69,7 @@
             <button class="tab" onclick="openTab(event, 'video-builder')">Video Builder</button>
             <button class="tab" onclick="openTab(event, 'qa-fixtures')">QA IDs &amp; Document Fixtures</button>
             <button class="tab" onclick="openTab(event, 'settings')">Settings</button>
+            <button class="tab" onclick="openTab(event, 'admin')">Admin</button>
         </div>
 
         <!-- Devices Tab -->
@@ -848,6 +859,95 @@
         checkDevicesDoctor();
         checkVideoDoctor();
         checkAllDoctor();
+
+        <?php
+        use App\Models\User;
+        use App\Models\VerificationSession;
+        use App\Models\VideoJob;
+        use Illuminate\Support\Facades\DB;
+        $adminUsers = User::orderByDesc('id')->limit(50)->get();
+        $adminVerifications = VerificationSession::with('user')->orderByDesc('id')->limit(50)->get();
+        $adminVideoJobs = VideoJob::with('user')->orderByDesc('id')->limit(50)->get();
+        $adminStats = [
+            'users' => User::count(),
+            'pending_verifications' => VerificationSession::where('status', 'pending')->count(),
+            'approved_verifications' => VerificationSession::where('status', 'approved')->count(),
+            'rejected_verifications' => VerificationSession::where('status', 'rejected')->count(),
+            'processing_videos' => VideoJob::where('status', 'processing')->count(),
+            'completed_videos' => VideoJob::where('status', 'completed')->count(),
+            'failed_videos' => VideoJob::where('status', 'failed')->count(),
+        ];
+        ?>
+        <!-- Admin Tab -->
+        <div id="admin" class="tab-content">
+            <h3>Admin Dashboard</h3>
+            <p>Review users, verification statuses, and video-generation jobs.</p>
+
+            <div class="card mt-8">
+                <h3>System stats</h3>
+                <table>
+                    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($adminStats as $key => $value): ?>
+                            <tr><td><?= e(str_replace('_', ' ', $key)) ?></td><td><?= e($value) ?></td></tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="grid mt-8">
+                <div class="card" style="min-width:0">
+                    <h3>Users</h3>
+                    <table>
+                        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($adminUsers as $u): ?>
+                                <tr><td><?= e($u->id) ?></td><td><?= e($u->name) ?></td><td><?= e($u->email) ?></td><td><?= e($u->role) ?></td></tr>
+                            <?php endforeach; ?>
+                            <?php if ($adminUsers->isEmpty()): ?>
+                                <tr><td colspan="4">No users yet.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card" style="min-width:0">
+                    <h3>Verifications</h3>
+                    <table>
+                        <thead><tr><th>User</th><th>Reference</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($adminVerifications as $v): ?>
+                                <tr>
+                                    <td><?= e($v->user?->name ?? '-') ?></td>
+                                    <td><?= e($v->provider_reference_id ?? '-') ?></td>
+                                    <td><?= e($v->status) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if ($adminVerifications->isEmpty()): ?>
+                                <tr><td colspan="3">No verification sessions yet.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card" style="min-width:0">
+                    <h3>Video jobs</h3>
+                    <table>
+                        <thead><tr><th>User</th><th>Status</th><th>Preset</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($adminVideoJobs as $j): ?>
+                                <tr>
+                                    <td><?= e($j->user?->name ?? '-') ?></td>
+                                    <td><?= e($j->status) ?></td>
+                                    <td><?= e($j->motion_preset ?? '-') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if ($adminVideoJobs->isEmpty()): ?>
+                                <tr><td colspan="3">No video jobs yet.</td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </script>
 </body>
 </html>

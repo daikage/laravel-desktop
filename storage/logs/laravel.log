@@ -883,3 +883,19 @@ Stack trace:
 #59 {main}
 "} 
 [2026-12-11 13:14:18] local.INFO: Started AVD {"name":"pixel_api35_qa","opts":{"headless":false,"gpu":"host","ram":2048,"snapshot":null,"wipe_data":false}} 
+[2026-12-12 06:28:21] local.ERROR: Command "tinker" is not defined. {"exception":"[object] (Symfony\\Component\\Console\\Exception\\CommandNotFoundException(code: 0): Command \"tinker\" is not defined. at C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/symfony/console/Application.php:760)
+[stacktrace]
+#0 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/symfony/console/Application.php(299): Symfony/Component/Console/Application->find()
+#1 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/symfony/console/Application.php(196): Symfony/Component/Console/Application->doRun()
+#2 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/laravel/framework/src/Illuminate/Foundation/Console/Kernel.php(202): Symfony/Component/Console/Application->run()
+#3 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/artisan(13): Illuminate/Foundation/Console/Kernel->handle()
+#4 {main}
+"} 
+[2026-12-12 06:44:25] local.ERROR: Command "tinker" is not defined. {"exception":"[object] (Symfony\\Component\\Console\\Exception\\CommandNotFoundException(code: 0): Command \"tinker\" is not defined. at C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/symfony/console/Application.php:760)
+[stacktrace]
+#0 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/symfony/console/Application.php(299): Symfony/Component/Console/Application->find()
+#1 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/symfony/console/Application.php(196): Symfony/Component/Console/Application->doRun()
+#2 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/vendor/laravel/framework/src/Illuminate/Foundation/Console/Kernel.php(202): Symfony/Component/Console/Application->run()
+#3 C:/Users/David-PC/Downloads/qa-studio/laravel-desktop/artisan(13): Illuminate/Foundation/Console/Kernel->handle()
+#4 {main}
+"} 

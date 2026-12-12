@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'qa-studio/laravel-desktop',
-        'pretty_version' => '1.0.0+no-version-set',
-        'version' => '1.0.0.0',
-        'reference' => null,
+        'pretty_version' => 'dev-main',
+        'version' => 'dev-main',
+        'reference' => 'cebcdbdfc20fcccc1424c5c6c32ae45317b2fa19',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -451,6 +451,15 @@
             'aliases' => array(),
             'dev_requirement' => false,
         ),
+        'laravel/sanctum' => array(
+            'pretty_version' => 'v4.5.0',
+            'version' => '4.5.0.0',
+            'reference' => 'a8f7ef1bd5f8b78159effa1ffae851b0dc72cd8b',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../laravel/sanctum',
+            'aliases' => array(),
+            'dev_requirement' => false,
+        ),
         'laravel/serializable-closure' => array(
             'pretty_version' => 'v2.2.0',
             'version' => '2.2.0.0',
@@ -894,9 +903,9 @@
             ),
         ),
         'qa-studio/laravel-desktop' => array(
-            'pretty_version' => '1.0.0+no-version-set',
-            'version' => '1.0.0.0',
-            'reference' => null,
+            'pretty_version' => 'dev-main',
+            'version' => 'dev-main',
+            'reference' => 'cebcdbdfc20fcccc1424c5c6c32ae45317b2fa19',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

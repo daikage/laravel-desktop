@@ -1,14 +1,54 @@
 <?php
 
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DevicesController;
 use App\Http\Controllers\FixtureController;
+use App\Http\Controllers\KycController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\VideoController;
 use Illuminate\Support\Facades\Route;
 
+// Public health
 Route::get('/health', [VerificationController::class, 'health']);
-Route::post('/liveness/challenge', [VerificationController::class, 'livenessChallenge']);
+
+// ===== Authentication (mobile + admin) =====
+Route::prefix('auth')->group(function () {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+    Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum');
+});
+
+// ===== Identity Verification (Sumsub) =====
+Route::middleware('auth:sanctum')->prefix('kyc')->group(function () {
+    Route::post('/session', [KycController::class, 'session']);
+    Route::get('/status', [KycController::class, 'status']);
+});
+
+// Sumsub webhook (provider -> backend, no session auth; signature verified)
+Route::post('/kyc/webhook', [KycController::class, 'webhook']);
+
+// ===== AI Image-to-Video =====
+Route::middleware('auth:sanctum')->prefix('video')->group(function () {
+    Route::post('/upload', [VideoController::class, 'upload']);
+    Route::post('/jobs', [VideoController::class, 'createJob']);
+    Route::get('/jobs', [VideoController::class, 'index']);
+    Route::get('/jobs/{id}', [VideoController::class, 'show']);
+    Route::get('/gallery', [VideoController::class, 'gallery']);
+});
+
+// ===== Admin (sanctum + admin role) =====
+Route::middleware('auth:sanctum', 'ensure.admin')->prefix('admin')->group(function () {
+    Route::get('/users', [AdminController::class, 'users']);
+    Route::get('/verifications', [AdminController::class, 'verifications']);
+    Route::get('/video-jobs', [AdminController::class, 'videoJobs']);
+    Route::get('/stats', [AdminController::class, 'stats']);
+});
+
+// ===== Legacy desktop workbench routes (kept, not part of mobile product) =====
+Route::get('/liveness/challenge', [VerificationController::class, 'livenessChallenge']);
 Route::post('/verify/submit', [VerificationController::class, 'verifySubmit']);
 Route::get('/sessions', [VerificationController::class, 'sessions']);
 
@@ -24,10 +64,8 @@ Route::post('/devices/geo', [DevicesController::class, 'geo']);
 Route::post('/devices/install', [DevicesController::class, 'install']);
 Route::post('/devices/logs', [DevicesController::class, 'logs']);
 
-// Video Builder
-Route::post('/video/upload', [VideoController::class, 'upload']);
+// Video Builder (legacy local FFmpeg)
 Route::post('/video/upload-audio', [VideoController::class, 'uploadAudio']);
-Route::post('/video/render', [VideoController::class, 'render']);
 Route::get('/video/status/{renderId}', [VideoController::class, 'status']);
 Route::get('/video/history', [VideoController::class, 'history']);
 Route::get('/video/doctor', [VideoController::class, 'doctor']);
