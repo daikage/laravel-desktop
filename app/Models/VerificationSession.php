@@ -17,11 +17,15 @@ class VerificationSession extends Model
         'applicant_id',
         'status',
         'level_name',
+        'consent_confirmed',
+        'consent_given_at',
         'result_summary',
         'reviewed_at',
     ];
 
     protected $casts = [
+        'consent_confirmed' => 'boolean',
+        'consent_given_at' => 'datetime',
         'result_summary' => 'array',
         'reviewed_at' => 'datetime',
     ];

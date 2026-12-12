@@ -1,15 +1,25 @@
 <?php
 
+use App\Models\User;
 use App\Services\QaFixtureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('renders the desktop dashboard view', function () {
-    $response = $this->get('/dashboard');
+it('redirects unauthenticated dashboard requests and renders when signed in', function () {
+    $this->get('/dashboard')->assertRedirect('/login');
+
+    $user = User::create([
+        'name' => 'Admin Test',
+        'email' => 'admin-test@example.com',
+        'password' => bcrypt('password123'),
+        'role' => User::ROLE_ADMIN,
+    ]);
+
+    $response = $this->actingAs($user)->get('/dashboard');
 
     $response->assertStatus(200);
-    $response->assertSee('QA Studio');
+    $response->assertSee('Admin Dashboard');
     $response->assertSee('QA IDs');
 });
 

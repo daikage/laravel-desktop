@@ -18,21 +18,35 @@ class KycController extends Controller
     }
 
     /**
-     * Start a verification session: create/retrieve the applicant and issue a
-     * short-lived SDK access token the mobile app uses to launch Sumsub.
+     * Start a verification session: record user consent, create/retrieve applicant,
+     * and issue a short-lived SDK access token for the official Sumsub mobile SDK.
      */
     public function session(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'consent_confirmed' => 'sometimes|boolean',
+            'level_name' => 'sometimes|string|max:100',
+        ]);
+
+        if (array_key_exists('consent_confirmed', $validated) && ! $validated['consent_confirmed']) {
+            return response()->json([
+                'success' => false,
+                'error' => 'User privacy notice and consent must be confirmed before starting verification.',
+            ], 422);
+        }
+
         $user = $request->user();
+        $levelName = $validated['level_name'] ?? config('services.sumsub.level_name', 'basic-kyc-level');
 
         $session = VerificationSession::where('user_id', $user->id)
             ->orderByDesc('id')
             ->first();
 
-        if (! $session || $session->status !== VerificationSession::STATUS_PENDING) {
+        if (! $session || ! in_array($session->status, [VerificationSession::STATUS_PENDING, VerificationSession::STATUS_NEEDS_ATTENTION], true)) {
             $sumsubResult = $this->sumsub->createApplicant(
                 (string) $user->id,
-                ['externalUserId' => (string) $user->id, 'clientId' => (string) $user->id]
+                ['email' => $user->email],
+                $levelName
             );
 
             if (! $sumsubResult['success']) {
@@ -42,29 +56,17 @@ class KycController extends Controller
                 ], 502);
             }
 
-            $tokenResult = $this->sumsub->generateAccessToken(
-                $sumsubResult['applicant_id'],
-                config('services.sumsub.level_name', 'kyc'),
-                900
-            );
-
-            if (! $tokenResult['success']) {
-                return response()->json([
-                    'success' => false,
-                    'error' => $tokenResult['error'] ?? 'Failed to issue SDK access token.',
-                ], 502);
-            }
-
             $session = VerificationSession::create([
                 'user_id' => $user->id,
                 'provider' => 'sumsub',
                 'applicant_id' => $sumsubResult['applicant_id'],
                 'status' => VerificationSession::STATUS_PENDING,
-                'level_name' => config('services.sumsub.level_name', 'kyc'),
+                'level_name' => $levelName,
+                'consent_confirmed' => (bool) ($validated['consent_confirmed'] ?? true),
+                'consent_given_at' => now(),
             ]);
         }
 
-        // If we already have a pending session with an applicant, (re)issue a token.
         if (! $session->applicant_id) {
             return response()->json([
                 'success' => false,
@@ -73,8 +75,8 @@ class KycController extends Controller
         }
 
         $tokenResult = $this->sumsub->generateAccessToken(
-            $session->applicant_id,
-            $session->level_name ?? config('services.sumsub.level_name', 'kyc'),
+            (string) $user->id,
+            $session->level_name ?? $levelName,
             900
         );
 
@@ -88,11 +90,14 @@ class KycController extends Controller
         return response()->json([
             'success' => true,
             'sdk_token' => $tokenResult['token'],
+            'provider' => 'sumsub',
             'session' => [
                 'id' => $session->id,
                 'status' => $session->status,
                 'provider_reference_id' => $session->provider_reference_id,
                 'applicant_id' => $session->applicant_id,
+                'level_name' => $session->level_name,
+                'consent_confirmed' => $session->consent_confirmed,
             ],
         ]);
     }
@@ -117,8 +122,10 @@ class KycController extends Controller
             'success' => true,
             'session' => [
                 'id' => $session->id,
+                'provider' => $session->provider,
                 'status' => $session->status,
                 'provider_reference_id' => $session->provider_reference_id,
+                'applicant_id' => $session->applicant_id,
                 'level_name' => $session->level_name,
                 'reviewed_at' => $session->reviewed_at?->toISOString(),
                 'result_summary' => $session->result_summary,
@@ -128,12 +135,14 @@ class KycController extends Controller
 
     /**
      * Sumsub webhook endpoint. No session auth; authenticity is proven via
-     * HMAC signature verification on the backend.
+     * HMAC-SHA256 signature verification on the backend.
      */
     public function webhook(Request $request): JsonResponse
     {
         $payload = $request->getContent();
-        $signature = $request->header('X-Signature', $request->header('X-Signature-Hmac-Sha256'));
+        $signature = $request->header('X-Payload-Digest')
+            ?? $request->header('X-Signature-Hmac-Sha256')
+            ?? $request->header('X-Signature');
 
         if (! $this->sumsub->verifySignature($signature, $payload)) {
             Log::warning('Sumsub webhook signature verification failed');
@@ -142,19 +151,23 @@ class KycController extends Controller
         }
 
         $data = json_decode($payload, true);
-        if (! $data) {
+        if (! is_array($data)) {
             return response()->json(['success' => false, 'error' => 'Invalid payload.'], 400);
         }
 
         $applicantId = $data['applicantId'] ?? null;
-        $reviewResult = $data['reviewResult'] ?? null;
-        $reviewStatus = $reviewResult['reviewStatus'] ?? null;
+        $reviewAnswer = $data['reviewResult']['reviewAnswer'] ?? null;
+        $reviewStatus = $reviewAnswer ?? ($data['reviewStatus'] ?? null);
 
         if ($applicantId) {
+            $mapped = $reviewStatus
+                ? SumsubService::mapReviewStatus((string) $reviewStatus)
+                : VerificationSession::STATUS_PENDING;
+
             VerificationSession::where('applicant_id', $applicantId)
                 ->update([
                     'provider_reference_id' => $data['inspectionId'] ?? $applicantId,
-                    'status' => $reviewStatus ? SumsubService::mapReviewStatus($reviewStatus) : $data['status'] ?? null,
+                    'status' => $mapped,
                     'result_summary' => $data,
                     'reviewed_at' => now(),
                 ]);

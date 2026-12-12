@@ -17,10 +17,17 @@ class VideoJob extends Model
         'source_image_path',
         'prompt',
         'motion_preset',
+        'consent_confirmed',
+        'ai_generated',
         'status',
         'output_url',
         'thumbnail_url',
         'error_message',
+    ];
+
+    protected $casts = [
+        'consent_confirmed' => 'boolean',
+        'ai_generated' => 'boolean',
     ];
 
     const STATUS_PROCESSING = 'processing';

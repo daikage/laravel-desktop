@@ -16,6 +16,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
+            'phone' => 'sometimes|nullable|string|max:40',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
@@ -26,6 +27,7 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
+            'phone' => $request->phone ?? null,
             'password' => Hash::make($request->password),
             'role' => User::ROLE_USER,
         ]);
@@ -35,7 +37,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'token' => $token,
-            'user' => $user->only(['id', 'name', 'email', 'role']),
+            'user' => $user->only(['id', 'name', 'email', 'phone', 'role']),
         ], 201);
     }
 
@@ -63,7 +65,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'token' => $token,
-            'user' => $user->only(['id', 'name', 'email', 'role']),
+            'user' => $user->only(['id', 'name', 'email', 'phone', 'role']),
         ]);
     }
 
@@ -78,7 +80,28 @@ class AuthController extends Controller
     {
         return response()->json([
             'success' => true,
-            'user' => $request->user()->only(['id', 'name', 'email', 'role']),
+            'user' => $request->user()->only(['id', 'name', 'email', 'phone', 'role']),
+        ]);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'sometimes|string|max:255',
+            'phone' => 'sometimes|nullable|string|max:40',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $user->update($validator->validated());
+
+        return response()->json([
+            'success' => true,
+            'user' => $user->only(['id', 'name', 'email', 'phone', 'role']),
         ]);
     }
 }

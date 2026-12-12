@@ -7,19 +7,22 @@ use App\Models\VerificationSession;
 use App\Models\VideoJob;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth:sanctum');
-        $this->middleware('ensure.admin');
-    }
-
     public function users(Request $request): JsonResponse
     {
-        $users = User::orderByDesc('id')->limit(100)->get();
+        $query = User::orderByDesc('id');
+
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        $users = $query->limit(100)->get();
 
         return response()->json([
             'success' => true,
@@ -27,6 +30,7 @@ class AdminController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
+                'phone' => $u->phone,
                 'role' => $u->role,
                 'created_at' => $u->created_at->toISOString(),
             ])->values(),
@@ -40,14 +44,16 @@ class AdminController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
+
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('provider_reference_id', 'like', "%{$search}%")
-                  ->orWhere('applicant_id', 'like', "%{$search}%");
-            })->orWhereHas('user', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+            $search = $request->string('search')->toString();
+            $query->where(function ($outer) use ($search) {
+                $outer->where('provider_reference_id', 'like', "%{$search}%")
+                    ->orWhere('applicant_id', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%")
+                           ->orWhere('email', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -78,13 +84,17 @@ class AdminController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
+
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where('provider_job_id', 'like', "%{$search}%")
-                ->orWhereHas('user', function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                      ->orWhere('email', 'like', "%{$search}%");
-                });
+            $search = $request->string('search')->toString();
+            $query->where(function ($outer) use ($search) {
+                $outer->where('provider_job_id', 'like', "%{$search}%")
+                    ->orWhere('motion_preset', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%")
+                           ->orWhere('email', 'like', "%{$search}%");
+                    });
+            });
         }
 
         $jobs = $query->limit(100)->get();
@@ -100,6 +110,7 @@ class AdminController extends Controller
                 'provider_job_id' => $j->provider_job_id,
                 'status' => $j->status,
                 'motion_preset' => $j->motion_preset,
+                'ai_generated' => (bool) ($j->ai_generated ?? true),
                 'output_url' => $j->output_url,
                 'error_message' => $j->error_message,
                 'created_at' => $j->created_at->toISOString(),
@@ -107,7 +118,49 @@ class AdminController extends Controller
         ]);
     }
 
-    public function stats(Request $request): JsonResponse
+    public function activity(): JsonResponse
+    {
+        $events = collect();
+
+        foreach (User::orderByDesc('id')->limit(20)->get() as $u) {
+            $events->push([
+                'type' => 'user_registered',
+                'actor' => $u->email,
+                'summary' => "User {$u->name} registered ({$u->role})",
+                'status' => 'active',
+                'timestamp' => $u->created_at->toISOString(),
+            ]);
+        }
+
+        foreach (VerificationSession::with('user')->orderByDesc('updated_at')->limit(20)->get() as $s) {
+            $events->push([
+                'type' => 'kyc_session',
+                'actor' => $s->user?->email ?? 'unknown',
+                'summary' => "KYC {$s->provider} session #{$s->id} ({$s->status})",
+                'status' => $s->status,
+                'timestamp' => ($s->reviewed_at ?? $s->updated_at)->toISOString(),
+            ]);
+        }
+
+        foreach (VideoJob::with('user')->orderByDesc('updated_at')->limit(20)->get() as $j) {
+            $events->push([
+                'type' => 'ai_video_job',
+                'actor' => $j->user?->email ?? 'unknown',
+                'summary' => "AI video job #{$j->id} ({$j->motion_preset}) — {$j->status}",
+                'status' => $j->status,
+                'timestamp' => $j->updated_at->toISOString(),
+            ]);
+        }
+
+        $sorted = $events->sortByDesc('timestamp')->take(40)->values();
+
+        return response()->json([
+            'success' => true,
+            'activity' => $sorted,
+        ]);
+    }
+
+    public function stats(): JsonResponse
     {
         return response()->json([
             'success' => true,

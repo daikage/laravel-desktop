@@ -284,6 +284,86 @@
             </div>
         </div>
 
+        <!-- Admin Tab -->
+        <div id="admin" class="tab-content">
+            <h3>Admin Dashboard — KYC &amp; AI Media Studio</h3>
+            <p>Review registered users, KYC verification statuses, AI video-generation jobs, and recent activity history.</p>
+
+            <div class="grid">
+                <div class="card">
+                    <h3>System Stats</h3>
+                    <div id="admin-stats"><pre>Loading stats...</pre></div>
+                    <button class="btn-secondary mt-8" onclick="loadAdminData()">Refresh Admin Data</button>
+                </div>
+
+                <div class="card">
+                    <h3>Recent Activity History</h3>
+                    <table id="admin-activity-table">
+                        <thead><tr><th>Type</th><th>Actor</th><th>Summary</th><th>Time</th></tr></thead>
+                        <tbody><tr><td colspan="4">Loading activity...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card mt-8">
+                <h3>Registered Users</h3>
+                <div class="row-2">
+                    <div class="form-group">
+                        <input type="text" id="admin-users-search" placeholder="Search users by name or email..." oninput="loadAdminUsers()">
+                    </div>
+                </div>
+                <table id="admin-users-table">
+                    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Joined</th></tr></thead>
+                    <tbody><tr><td colspan="6">Loading users...</td></tr></tbody>
+                </table>
+            </div>
+
+            <div class="grid mt-8">
+                <div class="card">
+                    <h3>KYC Verifications</h3>
+                    <div class="row-2">
+                        <div class="form-group">
+                            <input type="text" id="admin-kyc-search" placeholder="Search user or reference..." oninput="loadAdminVerifications()">
+                        </div>
+                        <div class="form-group">
+                            <select id="admin-kyc-status" onchange="loadAdminVerifications()">
+                                <option value="">All statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="approved">Approved</option>
+                                <option value="needs_attention">Needs attention</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                        </div>
+                    </div>
+                    <table id="admin-kyc-table">
+                        <thead><tr><th>User</th><th>Reference</th><th>Status</th><th>Reviewed</th></tr></thead>
+                        <tbody><tr><td colspan="4">Loading verifications...</td></tr></tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <h3>AI Video Jobs</h3>
+                    <div class="row-2">
+                        <div class="form-group">
+                            <input type="text" id="admin-jobs-search" placeholder="Search user or job ID..." oninput="loadAdminVideoJobs()">
+                        </div>
+                        <div class="form-group">
+                            <select id="admin-jobs-status" onchange="loadAdminVideoJobs()">
+                                <option value="">All statuses</option>
+                                <option value="processing">Processing</option>
+                                <option value="completed">Completed</option>
+                                <option value="failed">Failed</option>
+                            </select>
+                        </div>
+                    </div>
+                    <table id="admin-jobs-table">
+                        <thead><tr><th>User</th><th>Job ID</th><th>Preset</th><th>Status</th></tr></thead>
+                        <tbody><tr><td colspan="4">Loading jobs...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- QA Fixtures Tab -->
         <div id="qa-fixtures" class="tab-content">
             <h3>Synthetic QA IDs, Driver's Licenses &amp; Document Fixtures</h3>
@@ -457,16 +537,28 @@
         let renderPollTimer = null;
 
         function openTab(evt, tabName) {
-            const tabcontent = document.getElementsByClassName("tab-content");
-            for (let i = 0; i < tabcontent.length; i++) {
-                tabcontent[i].classList.remove("active");
+            var i, tabcontent, tablinks;
+            try {
+                tabcontent = document.getElementsByClassName("tab-content");
+                for (i = 0; i < tabcontent.length; i++) {
+                    tabcontent[i].style.display = "none";
+                    tabcontent[i].classList.remove("active");
+                }
+                tablinks = document.getElementsByClassName("tab");
+                for (i = 0; i < tablinks.length; i++) {
+                    tablinks[i].classList.remove("active");
+                }
+                var target = document.getElementById(tabName);
+                if (target) {
+                    target.style.display = "block";
+                    target.classList.add("active");
+                }
+                if (evt && evt.currentTarget) {
+                    evt.currentTarget.classList.add("active");
+                }
+            } catch (e) {
+                console.error("openTab error:", e);
             }
-            const tablinks = document.getElementsByClassName("tab");
-            for (let i = 0; i < tablinks.length; i++) {
-                tablinks[i].classList.remove("active");
-            }
-            document.getElementById(tabName).classList.add("active");
-            evt.currentTarget.classList.add("active");
         }
 
         function updateFixtureDefaults() {
@@ -616,7 +708,7 @@
             for (const file of files) {
                 formData.append('images[]', file);
             }
-            const res = await fetch('/api/video/upload', { method: 'POST', body: formData });
+            const res = await fetch('/api/video/upload-batch', { method: 'POST', body: formData });
             const data = await res.json();
             if (data.success) {
                 stagedImagePaths = data.paths;
@@ -850,6 +942,89 @@
             });
         }
 
+        async function loadAdminStats() {
+            const res = await fetch('/admin-api/stats', { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) {
+                document.getElementById('admin-stats').innerHTML = '<pre>Admin role required.</pre>';
+                return;
+            }
+            const data = await res.json();
+            document.getElementById('admin-stats').innerHTML = '<pre>' + JSON.stringify(data.stats, null, 2) + '</pre>';
+        }
+
+        async function loadAdminUsers() {
+            const q = encodeURIComponent(document.getElementById('admin-users-search')?.value || '');
+            const res = await fetch(`/admin-api/users?search=${q}`, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            const tbody = document.querySelector('#admin-users-table tbody');
+            tbody.innerHTML = '';
+            if (!data.users || data.users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6">No users found.</td></tr>';
+                return;
+            }
+            data.users.forEach(u => {
+                tbody.innerHTML += `<tr><td>${u.id}</td><td>${u.name}</td><td>${u.email}</td><td>${u.phone || '-'}</td><td>${u.role}</td><td>${u.created_at.slice(0, 10)}</td></tr>`;
+            });
+        }
+
+        async function loadAdminVerifications() {
+            const q = encodeURIComponent(document.getElementById('admin-kyc-search')?.value || '');
+            const status = encodeURIComponent(document.getElementById('admin-kyc-status')?.value || '');
+            const res = await fetch(`/admin-api/verifications?search=${q}&status=${status}`, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            const tbody = document.querySelector('#admin-kyc-table tbody');
+            tbody.innerHTML = '';
+            if (!data.verifications || data.verifications.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4">No verification sessions found.</td></tr>';
+                return;
+            }
+            data.verifications.forEach(v => {
+                tbody.innerHTML += `<tr><td>${v.user_name || '-'}</td><td>${v.provider_reference_id || v.applicant_id || '-'}</td><td>${v.status}</td><td>${v.reviewed_at ? v.reviewed_at.slice(0, 19) : '-'}</td></tr>`;
+            });
+        }
+
+        async function loadAdminVideoJobs() {
+            const q = encodeURIComponent(document.getElementById('admin-jobs-search')?.value || '');
+            const status = encodeURIComponent(document.getElementById('admin-jobs-status')?.value || '');
+            const res = await fetch(`/admin-api/video-jobs?search=${q}&status=${status}`, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            const tbody = document.querySelector('#admin-jobs-table tbody');
+            tbody.innerHTML = '';
+            if (!data.video_jobs || data.video_jobs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4">No video jobs found.</td></tr>';
+                return;
+            }
+            data.video_jobs.forEach(j => {
+                tbody.innerHTML += `<tr><td>${j.user_name || '-'}</td><td>${j.provider_job_id || j.id}</td><td>${j.motion_preset || '-'}</td><td>${j.status}</td></tr>`;
+            });
+        }
+
+        async function loadAdminActivity() {
+            const res = await fetch('/admin-api/activity', { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            const tbody = document.querySelector('#admin-activity-table tbody');
+            tbody.innerHTML = '';
+            if (!data.activity || data.activity.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4">No activity yet.</td></tr>';
+                return;
+            }
+            data.activity.slice(0, 10).forEach(a => {
+                tbody.innerHTML += `<tr><td>${a.type}</td><td>${a.actor}</td><td>${a.summary}</td><td>${a.timestamp.slice(0, 19)}</td></tr>`;
+            });
+        }
+
+        function loadAdminData() {
+            loadAdminStats();
+            loadAdminUsers();
+            loadAdminVerifications();
+            loadAdminVideoJobs();
+            loadAdminActivity();
+        }
+
         loadDevices();
         loadAvdConfigsAndSnapshots();
         loadRenders();
@@ -859,95 +1034,7 @@
         checkDevicesDoctor();
         checkVideoDoctor();
         checkAllDoctor();
-
-        <?php
-        use App\Models\User;
-        use App\Models\VerificationSession;
-        use App\Models\VideoJob;
-        use Illuminate\Support\Facades\DB;
-        $adminUsers = User::orderByDesc('id')->limit(50)->get();
-        $adminVerifications = VerificationSession::with('user')->orderByDesc('id')->limit(50)->get();
-        $adminVideoJobs = VideoJob::with('user')->orderByDesc('id')->limit(50)->get();
-        $adminStats = [
-            'users' => User::count(),
-            'pending_verifications' => VerificationSession::where('status', 'pending')->count(),
-            'approved_verifications' => VerificationSession::where('status', 'approved')->count(),
-            'rejected_verifications' => VerificationSession::where('status', 'rejected')->count(),
-            'processing_videos' => VideoJob::where('status', 'processing')->count(),
-            'completed_videos' => VideoJob::where('status', 'completed')->count(),
-            'failed_videos' => VideoJob::where('status', 'failed')->count(),
-        ];
-        ?>
-        <!-- Admin Tab -->
-        <div id="admin" class="tab-content">
-            <h3>Admin Dashboard</h3>
-            <p>Review users, verification statuses, and video-generation jobs.</p>
-
-            <div class="card mt-8">
-                <h3>System stats</h3>
-                <table>
-                    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($adminStats as $key => $value): ?>
-                            <tr><td><?= e(str_replace('_', ' ', $key)) ?></td><td><?= e($value) ?></td></tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="grid mt-8">
-                <div class="card" style="min-width:0">
-                    <h3>Users</h3>
-                    <table>
-                        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
-                        <tbody>
-                            <?php foreach ($adminUsers as $u): ?>
-                                <tr><td><?= e($u->id) ?></td><td><?= e($u->name) ?></td><td><?= e($u->email) ?></td><td><?= e($u->role) ?></td></tr>
-                            <?php endforeach; ?>
-                            <?php if ($adminUsers->isEmpty()): ?>
-                                <tr><td colspan="4">No users yet.</td></tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="card" style="min-width:0">
-                    <h3>Verifications</h3>
-                    <table>
-                        <thead><tr><th>User</th><th>Reference</th><th>Status</th></tr></thead>
-                        <tbody>
-                            <?php foreach ($adminVerifications as $v): ?>
-                                <tr>
-                                    <td><?= e($v->user?->name ?? '-') ?></td>
-                                    <td><?= e($v->provider_reference_id ?? '-') ?></td>
-                                    <td><?= e($v->status) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                            <?php if ($adminVerifications->isEmpty()): ?>
-                                <tr><td colspan="3">No verification sessions yet.</td></tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="card" style="min-width:0">
-                    <h3>Video jobs</h3>
-                    <table>
-                        <thead><tr><th>User</th><th>Status</th><th>Preset</th></tr></thead>
-                        <tbody>
-                            <?php foreach ($adminVideoJobs as $j): ?>
-                                <tr>
-                                    <td><?= e($j->user?->name ?? '-') ?></td>
-                                    <td><?= e($j->status) ?></td>
-                                    <td><?= e($j->motion_preset ?? '-') ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                            <?php if ($adminVideoJobs->isEmpty()): ?>
-                                <tr><td colspan="3">No video jobs yet.</td></tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        loadAdminData();
     </script>
 </body>
 </html>
