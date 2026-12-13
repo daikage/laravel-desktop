@@ -31,6 +31,7 @@ it('lists generic non-country fixture templates', function () {
         'verification',
         'id_card',
         'drivers_license',
+        'passport_id',
         'document',
     ]);
 });
@@ -60,7 +61,7 @@ it('generates watermarked non-country QA ID, drivers license, and document SVG f
 
     $filename = $response->json('filename');
     $this->deleteJson('/api/fixtures/' . urlencode($filename))->assertStatus(200);
-})->with(['verification', 'id_card', 'drivers_license', 'document']);
+})->with(['verification', 'id_card', 'drivers_license', 'passport_id', 'document']);
 
 it('exposes devices configs, snapshots, video doctor, and settings endpoints', function () {
     $this->getJson('/api/devices/configs')

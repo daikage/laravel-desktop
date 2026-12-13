@@ -379,6 +379,7 @@
                         <select id="fixture-type" onchange="updateFixtureDefaults()">
                             <option value="id_card">Generic QA ID Card</option>
                             <option value="drivers_license">Generic QA Driver's License</option>
+                            <option value="passport_id">Generic QA Passport ID</option>
                             <option value="document">Generic QA Document Page</option>
                             <option value="verification">QA Verification Card</option>
                         </select>
@@ -419,6 +420,7 @@
                             <select id="fixture-color">
                                 <option value="#1e3a8a">Navy Blue</option>
                                 <option value="#0f766e">Teal</option>
+                                <option value="#4c1d95">Deep Violet</option>
                                 <option value="#334155">Slate</option>
                                 <option value="#1a3c5a">QA Studio Blue</option>
                             </select>
@@ -569,6 +571,10 @@
                 idInput.value = 'QA-DL-000123';
                 detailInput.value = 'Class A, B (Test)';
                 document.getElementById('fixture-color').value = '#0f766e';
+            } else if (type === 'passport_id') {
+                idInput.value = 'QA-PASS-000123';
+                detailInput.value = 'QA Sandbox Booklet (Non-Official)';
+                document.getElementById('fixture-color').value = '#4c1d95';
             } else if (type === 'document') {
                 idInput.value = 'QA-DOC-000123';
                 detailInput.value = 'General QA Document';

@@ -26,7 +26,7 @@ class FixtureController extends Controller
         $validated = $request->validate([
             'id' => 'sometimes|string|max:50',
             'name' => 'sometimes|string|max:100',
-            'type' => 'sometimes|string|in:verification,id_card,drivers_license,document',
+            'type' => 'sometimes|string|in:verification,id_card,drivers_license,passport_id,document',
             'format' => 'sometimes|string|in:svg,png,jpeg,jpg',
             'dob' => 'sometimes|string|max:20',
             'detail' => 'sometimes|string|max:100',
